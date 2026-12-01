@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rótulo — macros pelo código de barras</title>
+  <meta name="description" content="Escaneie o código de barras e veja calorias, proteínas, carboidratos e gorduras. Some o que comeu no dia.">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="title">Hoje</h1>
+    <span id="net" class="net" hidden>offline</span>
+  </header>
+
+  <main>
+    <!-- HOJE -->
+    <section id="view-hoje" class="view">
+      <div class="datenav">
+        <button class="icon-btn" id="day-prev" aria-label="Dia anterior">‹</button>
+        <button class="date-label" id="day-label"></button>
+        <button class="icon-btn" id="day-next" aria-label="Próximo dia">›</button>
+      </div>
+
+      <div class="card totals">
+        <div class="kcal">
+          <span id="t-kcal" class="big">0</span><span class="unit">kcal</span>
+          <span id="t-kcal-goal" class="goal"></span>
+        </div>
+        <div class="bars">
+          <div class="bar-row prot"><span>Proteínas</span><div class="bar"><i id="b-prot"></i></div><b id="t-prot">0 g</b></div>
+          <div class="bar-row carb"><span>Carboidratos</span><div class="bar"><i id="b-carb"></i></div><b id="t-carb">0 g</b></div>
+          <div class="bar-row fat"><span>Gorduras</span><div class="bar"><i id="b-fat"></i></div><b id="t-fat">0 g</b></div>
+        </div>
+        <div class="minor">
+          <span>Fibras <b id="t-fiber">0 g</b></span>
+          <span>Açúcares <b id="t-sugar">0 g</b></span>
+          <span>Sódio <b id="t-sodium">0 mg</b></span>
+        </div>
+      </div>
+
+      <div id="day-entries"></div>
+      <button class="btn primary wide" data-go="scan">＋ Adicionar alimento</button>
+    </section>
+
+    <!-- ESCANEAR -->
+    <section id="view-scan" class="view" hidden>
+      <div class="scanner">
+        <video id="video" playsinline muted></video>
+        <div class="reticle"></div>
+        <div id="scan-status" class="scan-status">Toque em “Abrir câmera”</div>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="cam-toggle">Abrir câmera</button>
+        <button class="btn" id="torch" hidden>Lanterna</button>
+      </div>
+
+      <form id="code-form" class="card row-form">
+        <label for="code-input">Ou digite o código</label>
+        <div class="row">
+          <input id="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="7891000100103" autocomplete="off">
+          <button class="btn primary" type="submit">Buscar</button>
+        </div>
+      </form>
+
+      <button class="btn wide" id="add-nocode">Cadastrar alimento sem código</button>
+    </section>
+
+    <!-- PRODUTOS -->
+    <section id="view-produtos" class="view" hidden>
+      <input id="prod-search" class="search" type="search" placeholder="Buscar nos produtos salvos">
+      <div id="prod-list"></div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section id="view-ajustes" class="view" hidden>
+      <form id="goals-form" class="card">
+        <h2>Metas diárias <small>(opcional)</small></h2>
+        <div class="grid2">
+          <label>Calorias (kcal)<input name="kcal" type="number" inputmode="decimal" min="0"></label>
+          <label>Proteínas (g)<input name="prot" type="number" inputmode="decimal" min="0"></label>
+          <label>Carboidratos (g)<input name="carb" type="number" inputmode="decimal" min="0"></label>
+          <label>Gorduras (g)<input name="fat" type="number" inputmode="decimal" min="0"></label>
+        </div>
+        <button class="btn primary" type="submit">Salvar metas</button>
+      </form>
+
+      <div class="card">
+        <h2>Backup</h2>
+        <p class="muted">Os dados ficam só neste aparelho. Exporte de vez em quando para não perder.</p>
+        <div class="row">
+          <button class="btn" id="export">Exportar</button>
+          <label class="btn">Importar<input id="import" type="file" accept="application/json,.json" hidden></label>
+        </div>
+        <button class="btn danger" id="wipe">Apagar todos os dados</button>
+      </div>
+
+      <div class="card">
+        <h2>Sobre</h2>
+        <p class="muted">Dados nutricionais do <a href="https://br.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, base aberta e colaborativa (licença ODbL). Podem conter erros. Confira com o rótulo.</p>
+        <p class="muted" id="version"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-go="hoje" class="active"><span>📅</span>Hoje</button>
+    <button data-go="scan"><span>📷</span>Escanear</button>
+    <button data-go="produtos"><span>🗂️</span>Produtos</button>
+    <button data-go="ajustes"><span>⚙️</span>Ajustes</button>
+  </nav>
+
+  <!-- Folha do produto -->
+  <dialog id="sheet-product" class="sheet">
+    <div class="sheet-body">
+      <button class="close" data-close aria-label="Fechar">✕</button>
+      <div class="prod-head">
+        <img id="p-img" alt="" hidden>
+        <div>
+          <h2 id="p-name"></h2>
+          <p class="muted" id="p-brand"></p>
+          <p class="tiny muted" id="p-code"></p>
+        </div>
+      </div>
+      <div id="p-warn" class="warn" hidden></div>
+
+      <table class="nutri">
+        <thead><tr><th></th><th>100 g</th><th id="p-serv-h">porção</th></tr></thead>
+        <tbody id="p-table"></tbody>
+      </table>
+
+      <div class="card qty">
+        <label for="p-grams">Quanto você comeu?</label>
+        <div class="row">
+          <input id="p-grams" type="number" inputmode="decimal" min="0" step="any" value="100">
+          <span class="unit">g</span>
+        </div>
+        <div class="chips" id="p-chips"></div>
+        <div class="calc" id="p-calc"></div>
+        <label for="p-meal">Refeição</label>
+        <select id="p-meal">
+          <option>Café da manhã</option><option>Almoço</option><option>Lanche</option><option>Jantar</option><option>Ceia</option>
+        </select>
+        <button class="btn primary wide" id="p-add">Adicionar ao dia</button>
+      </div>
+
+      <details id="p-ingr-box"><summary>Ingredientes e alérgenos</summary><p id="p-ingr"></p><p id="p-allerg"></p></details>
+      <div class="row">
+        <button class="btn" id="p-edit">Editar dados</button>
+        <button class="btn danger" id="p-del">Remover produto</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Formulário manual -->
+  <dialog id="sheet-form" class="sheet">
+    <form class="sheet-body" id="prod-form">
+      <button class="close" type="button" data-close aria-label="Fechar">✕</button>
+      <h2 id="f-title">Cadastrar produto</h2>
+      <p class="muted" id="f-hint"></p>
+
+      <button type="button" class="btn wide" id="f-ocr-btn">📷 Ler a tabela nutricional por foto</button>
+      <input type="file" id="f-ocr-file" accept="image/*" capture="environment" hidden>
+      <div id="f-ocr-status" class="muted tiny"></div>
+      <details id="f-ocr-raw-box" hidden><summary>Texto lido (para conferir)</summary><pre id="f-ocr-raw"></pre></details>
+
+      <label>Código de barras<input name="code" inputmode="numeric" placeholder="(opcional)"></label>
+      <label>Nome<input name="name" required placeholder="Ex.: Iogurte natural"></label>
+      <label>Marca<input name="brand"></label>
+      <label>Porção (g)<input name="servingG" type="number" inputmode="decimal" min="0" step="any" placeholder="Ex.: 30"></label>
+
+      <fieldset class="seg">
+        <legend>Os valores abaixo são por</legend>
+        <label><input type="radio" name="base" value="100" checked> 100 g</label>
+        <label><input type="radio" name="base" value="serving"> porção</label>
+      </fieldset>
+
+      <div class="grid2">
+        <label>Calorias (kcal)<input name="kcal" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Carboidratos (g)<input name="carb" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Açúcares totais (g)<input name="sugar" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Proteínas (g)<input name="prot" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Gorduras totais (g)<input name="fat" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Gord. saturadas (g)<input name="satfat" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Fibras (g)<input name="fiber" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Sódio (mg)<input name="sodium" type="number" inputmode="decimal" min="0" step="any"></label>
+      </div>
+      <button class="btn primary wide" type="submit">Salvar</button>
+    </form>
+  </dialog>
+
+  <dialog id="sheet-entry" class="sheet">
+    <div class="sheet-body">
+      <button class="close" data-close aria-label="Fechar">✕</button>
+      <h2 id="e-name"></h2>
+      <label>Quantidade (g)<input id="e-grams" type="number" inputmode="decimal" min="0" step="any"></label>
+      <div class="calc" id="e-calc"></div>
+      <div class="row">
+        <button class="btn primary" id="e-save">Salvar</button>
+        <button class="btn danger" id="e-del">Excluir</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
